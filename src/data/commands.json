@@ -10,6 +10,10 @@
       "powershell": {
         "command": "Get-ChildItem",
         "aliases": ["ls", "dir", "gci"]
+      },
+      "cmd": {
+        "command": "dir",
+        "aliases": []
       }
     },
     "flags": [
@@ -18,7 +22,8 @@
         "description": "Include hidden entries",
         "shells": {
           "bash": ["-a", "--all"],
-          "powershell": ["-Force"]
+          "powershell": ["-Force"],
+          "cmd": ["/a"]
         }
       },
       {
@@ -40,14 +45,16 @@
         "description": "Recurse into subdirectories",
         "shells": {
           "bash": ["-R", "--recursive"],
-          "powershell": ["-Recurse"]
+          "powershell": ["-Recurse"],
+          "cmd": ["/s"]
         }
       },
       {
         "id": "sort-time",
         "description": "Sort by modification time",
         "shells": {
-          "bash": ["-t"]
+          "bash": ["-t"],
+          "cmd": ["/o-d", "/o:-d"]
         }
       },
       {
@@ -61,14 +68,16 @@
         "id": "directories-only",
         "description": "List directories only",
         "shells": {
-          "powershell": ["-Directory"]
+          "powershell": ["-Directory"],
+          "cmd": ["/ad", "/a:d"]
         }
       },
       {
         "id": "files-only",
         "description": "List files only",
         "shells": {
-          "powershell": ["-File"]
+          "powershell": ["-File"],
+          "cmd": ["/a-d", "/a:-d"]
         }
       },
       {
@@ -99,6 +108,10 @@
       "powershell": {
         "command": "Set-Location",
         "aliases": ["cd", "sl", "chdir"]
+      },
+      "cmd": {
+        "command": "cd",
+        "aliases": ["chdir"]
       }
     },
     "flags": [
@@ -137,6 +150,10 @@
       "powershell": {
         "command": "Copy-Item",
         "aliases": ["cp", "copy", "cpi"]
+      },
+      "cmd": {
+        "command": "copy",
+        "aliases": []
       }
     },
     "flags": [
@@ -152,7 +169,8 @@
         "id": "interactive",
         "description": "Prompt before overwriting",
         "shells": {
-          "bash": ["-i", "--interactive"]
+          "bash": ["-i", "--interactive"],
+          "cmd": ["/-y"]
         }
       },
       {
@@ -168,7 +186,8 @@
         "description": "Overwrite read-only/existing targets",
         "shells": {
           "bash": ["-f", "--force"],
-          "powershell": ["-Force"]
+          "powershell": ["-Force"],
+          "cmd": ["/y"]
         }
       },
       {
@@ -206,6 +225,10 @@
       "powershell": {
         "command": "Move-Item",
         "aliases": ["mv", "move", "mi"]
+      },
+      "cmd": {
+        "command": "move",
+        "aliases": []
       }
     },
     "flags": [
@@ -213,7 +236,8 @@
         "id": "interactive",
         "description": "Prompt before overwriting",
         "shells": {
-          "bash": ["-i", "--interactive"]
+          "bash": ["-i", "--interactive"],
+          "cmd": ["/-y"]
         }
       },
       {
@@ -229,7 +253,8 @@
         "description": "Overwrite read-only/existing targets",
         "shells": {
           "bash": ["-f", "--force"],
-          "powershell": ["-Force"]
+          "powershell": ["-Force"],
+          "cmd": ["/y"]
         }
       },
       {
@@ -267,6 +292,10 @@
       "powershell": {
         "command": "Remove-Item",
         "aliases": ["rm", "del", "erase", "ri"]
+      },
+      "cmd": {
+        "command": "del",
+        "aliases": ["erase"]
       }
     },
     "flags": [
@@ -283,14 +312,16 @@
         "description": "Ignore prompts and read-only items",
         "shells": {
           "bash": ["-f", "--force"],
-          "powershell": ["-Force"]
+          "powershell": ["-Force"],
+          "cmd": ["/f"]
         }
       },
       {
         "id": "interactive",
         "description": "Prompt before every removal",
         "shells": {
-          "bash": ["-i"]
+          "bash": ["-i"],
+          "cmd": ["/p"]
         }
       },
       {
@@ -353,6 +384,10 @@
       "powershell": {
         "command": "Get-Content",
         "aliases": ["cat", "type", "gc"]
+      },
+      "cmd": {
+        "command": "type",
+        "aliases": []
       }
     },
     "flags": [
@@ -419,6 +454,10 @@
       "powershell": {
         "command": "Select-String",
         "aliases": ["grep", "sls"]
+      },
+      "cmd": {
+        "command": "findstr",
+        "aliases": []
       }
     },
     "flags": [
@@ -426,7 +465,8 @@
         "id": "case-insensitive",
         "description": "Ignore case while matching",
         "shells": {
-          "bash": ["-i", "--ignore-case"]
+          "bash": ["-i", "--ignore-case"],
+          "cmd": ["/i"]
         }
       },
       {
@@ -434,21 +474,24 @@
         "description": "Search directories recursively",
         "shells": {
           "bash": ["-r", "-R", "--recursive"],
-          "powershell": ["-Recurse"]
+          "powershell": ["-Recurse"],
+          "cmd": ["/s"]
         }
       },
       {
         "id": "line-numbers",
         "description": "Prefix matches with the line number",
         "shells": {
-          "bash": ["-n", "--line-number"]
+          "bash": ["-n", "--line-number"],
+          "cmd": ["/n"]
         }
       },
       {
         "id": "invert-match",
         "description": "Select non-matching lines",
         "shells": {
-          "bash": ["-v", "--invert-match"]
+          "bash": ["-v", "--invert-match"],
+          "cmd": ["/v"]
         }
       },
       {
@@ -493,6 +536,10 @@
       "powershell": {
         "command": "mkdir",
         "aliases": ["md"]
+      },
+      "cmd": {
+        "command": "mkdir",
+        "aliases": ["md"]
       }
     },
     "flags": [
@@ -531,6 +578,10 @@
       "powershell": {
         "command": "Write-Output",
         "aliases": ["echo"]
+      },
+      "cmd": {
+        "command": "echo",
+        "aliases": []
       }
     },
     "flags": [
@@ -576,6 +627,10 @@
       "powershell": {
         "command": "Clear-Host",
         "aliases": ["clear", "cls"]
+      },
+      "cmd": {
+        "command": "cls",
+        "aliases": []
       }
     },
     "flags": []
@@ -592,6 +647,10 @@
       "powershell": {
         "command": "Sort-Object",
         "aliases": ["sort"]
+      },
+      "cmd": {
+        "command": "sort",
+        "aliases": []
       }
     },
     "flags": [
@@ -600,7 +659,8 @@
         "description": "Sort in descending order",
         "shells": {
           "bash": ["-r", "--reverse"],
-          "powershell": ["-Descending"]
+          "powershell": ["-Descending"],
+          "cmd": ["/r"]
         }
       },
       {
@@ -608,7 +668,8 @@
         "description": "Keep only the first of equal entries",
         "shells": {
           "bash": ["-u", "--unique"],
-          "powershell": ["-Unique"]
+          "powershell": ["-Unique"],
+          "cmd": ["/unique"]
         }
       },
       {
@@ -709,6 +770,10 @@
       "powershell": {
         "command": "Get-Process",
         "aliases": ["ps", "gps"]
+      },
+      "cmd": {
+        "command": "tasklist",
+        "aliases": []
       }
     },
     "flags": [
@@ -723,7 +788,8 @@
         "id": "full-format",
         "description": "Full format listing",
         "shells": {
-          "bash": ["-f"]
+          "bash": ["-f"],
+          "cmd": ["/v"]
         }
       },
       {
@@ -747,6 +813,10 @@
       "powershell": {
         "command": "Get-Help",
         "aliases": ["man", "help"]
+      },
+      "cmd": {
+        "command": "help",
+        "aliases": []
       }
     },
     "flags": [

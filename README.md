@@ -35,7 +35,8 @@ window calls `render(tree, itsShell)`. Adding a fourth window costs one
    rather than "I am still typing".
 3. **Arguments pass through.** Anything that does not start with a flag prefix
    is the user's own text (paths, patterns, directory names) and is copied
-   verbatim, quotes included.
+   verbatim, quotes included. So is a prefix with no name after it (`-`, `--`,
+   `/`): `cd -` → `Set-Location -`, never `<unknown flag: ->`.
 4. **Flags are resolved inside their command, never in a global map.** `-n` is
    `number-lines` for `cat`, `line-numbers` for `grep`, `no-clobber` for `mv`
    and `numeric-sort` for `sort`. The same flag id may have different spellings
@@ -54,10 +55,12 @@ window calls `render(tree, itsShell)`. Adding a fourth window costs one
    - `<unknown flag: TOKEN>` – flag-shaped token the command does not define
 8. **Placeholders are read back, not copied.** A window that shows a
    translation can be edited, and then its text is the input. A
-   `<no SHELL equivalent: FLAG-ID>` after a command is that flag again, so
-   every other window gets its own spelling of it or its own placeholder,
-   never this window's: `Remove-Item <no powershell equivalent: interactive>`
-   → `rm -i`. `<unknown flag: TOKEN>` travels back unchanged.
+   `<no SHELL equivalent: ID>` is then the command it names (where a command
+   is expected) or the flag it names (after a command), so every other window
+   gets its own spelling of it or its own placeholder, never this window's:
+   `Remove-Item <no powershell equivalent: interactive>` → `rm -i`, and
+   `<no cmd equivalent: print-working-directory>` → `pwd`.
+   `<unknown flag: TOKEN>` travels back unchanged.
 
 ## Data shape
 

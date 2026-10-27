@@ -23,13 +23,14 @@
  *      flag of that command; otherwise the whole token is unknown.
  *   5. Anything flag-shaped that cannot be resolved becomes an unknown-flag
  *      node, which the renderer prints as `<unknown flag: TOKEN>`.
- *   6. A `<no SHELL equivalent: FLAG-ID>` placeholder this tool printed is
- *      read back as the flag it names, so every window gets its own spelling
- *      of that flag again instead of a copy of another window's placeholder.
+ *   6. A `<no SHELL equivalent: ID>` placeholder this tool printed is read
+ *      back as the command or flag it names, so every window gets its own
+ *      spelling of it again instead of a copy of another window's placeholder.
  */
 
 import {
     expandBundledFlags,
+    getCommand,
     isKnownShell,
     looksLikeFlag,
     lookupCommandId,
@@ -80,8 +81,9 @@ function addWord(segment, token, shell) {
 
     // Rule 2: still hunting for the command that gives the rest of the segment
     // its meaning. Unknown leading words (sudo, time, a typo...) are dropped.
+    // Rule 6: a no-equivalent placeholder is the command it names.
     if (segment.commandId === null) {
-        const commandId = lookupCommandId(raw, shell);
+        const commandId = lookupCommandId(raw, shell) ?? getCommand(token.placeholderId)?.id;
         if (commandId) {
             segment.commandId = commandId;
             segment.nodes.push({ type: NODE_COMMAND, id: commandId, raw });

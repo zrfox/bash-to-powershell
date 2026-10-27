@@ -250,8 +250,14 @@ export function expandBundledFlags(commandId, token, shell) {
     return flagIds;
 }
 
-/** True when a token looks like a flag for this shell (`-x`, `--all`, `/s`). */
+/**
+ * True when a token looks like a flag for this shell (`-x`, `--all`, `/s`).
+ * A flag needs a name: a prefix on its own (`-`, `--`, `/`) is an argument in
+ * its own right (`cd -`) or a flag still being typed, never an unknown flag.
+ */
 export function looksLikeFlag(token, shell) {
     if (typeof token !== "string" || token.length === 0) return false;
-    return flagPrefixesOf(shell).some(prefix => token.startsWith(prefix));
+    const prefixes = flagPrefixesOf(shell);
+    if (!prefixes.some(prefix => token.startsWith(prefix))) return false;
+    return [...token].some(char => !prefixes.some(prefix => prefix.includes(char)));
 }
