@@ -1,6 +1,6 @@
 import { useId, useRef, useLayoutEffect } from "react";
 
-import { render } from "../translator/index.js";
+import { renderWithNotes } from "../translator/index.js";
 import { selectionToErase } from "../utils/placeholderSelection.js";
 
 function InputWindow({
@@ -27,9 +27,12 @@ function InputWindow({
     const isSource = nId === sourceWindowId;
 
     // The source window shows what the user typed; every other window renders
-    // the shared parse tree into its own shell.
-    const valueText =
-        isSource || !activeWindowsBoolean ? text : render(parsedLine, languageName);
+    // the shared parse tree into its own shell. `notes` are the caveats of the
+    // line this window is showing, e.g. "&& needs PowerShell 7".
+    const rendered = renderWithNotes(parsedLine, languageName);
+    const showRendered = !(isSource || !activeWindowsBoolean);
+    const valueText = showRendered ? rendered.text : text;
+    const notes = showRendered ? rendered.notes : [];
 
     return (
         <div className="input-window">
@@ -60,6 +63,13 @@ function InputWindow({
                 }}
                 value={valueText}
             />
+            {notes.length > 0 ? (
+                <ul className="shell-notes" role="note">
+                    {notes.map(note => (
+                        <li key={note.id}>⚠ {note.note}</li>
+                    ))}
+                </ul>
+            ) : null}
         </div>
     );
 }

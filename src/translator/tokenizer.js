@@ -8,9 +8,11 @@
  *   - single and double quotes keep their contents together as ONE word and
  *     the quotes stay in the token, because the output window should show the
  *     line the way the user would type it
- *   - the separators are PowerShell 7's statement/pipeline separators:
- *     `|`, `&&`, `||`, `;`, `&` and a newline. Bash uses the same spellings,
- *     so one table serves both shells.
+ *   - the separators are the ones the *source shell* uses, read from the
+ *     per-shell table in separators.js: `|`, `&&`, `||`, `;`, `&` and a
+ *     newline in bash and PowerShell, but `|`, `&&`, `||`, `&` and a newline
+ *     in CMD, where `;` is not a separator at all. Each separator token
+ *     carries the shared `separatorId` of its meaning.
  *   - a separator inside quotes is just text (`grep -i "a | b"`)
  *   - the shell's escape character (`\` in bash, backtick in PowerShell)
  *     protects the next character from being read as a quote or separator
@@ -21,11 +23,17 @@
  */
 
 import { escapeCharOf } from "./dictionary.js";
+import { lookupSeparatorId, separatorSpellingsOf } from "./separators.js";
 
 export const TOKEN_WORD = "word";
 export const TOKEN_OPERATOR = "operator";
 
-/** PowerShell 7 separators, longest first so `&&` wins over `&`. */
+/**
+ * Separators are per shell now (see separators.js): bash and PowerShell write
+ * a sequence as `;`, CMD writes it as `&` and has no `;` at all. `OPERATORS`
+ * stays as the union of every shell's spellings, longest first, for callers
+ * that just want to know what a separator can look like.
+ */
 export const OPERATORS = ["&&", "||", "|", ";", "&"];
 
 const QUOTES = ["'", '"'];
@@ -47,8 +55,8 @@ export const WRITTEN_PLACEHOLDER = /<(?:no [^\s<>]+ equivalent: ([^<>\n]+)|unkno
 
 const isWhitespace = char => char === " " || char === "\t" || char === "\r";
 
-function operatorAt(input, index) {
-    for (const operator of OPERATORS) {
+function operatorAt(input, index, operators) {
+    for (const operator of operators) {
         if (input.startsWith(operator, index)) return operator;
     }
     return null;
@@ -59,13 +67,15 @@ function operatorAt(input, index) {
  * @param {string} shell  shell the text was typed in (selects the escape char)
  * @returns {Array<{type: string, value: string, start: number, end: number,
  *                  quoted?: boolean, unterminated?: boolean,
- *                  placeholder?: boolean, placeholderId?: string}>}
+ *                  placeholder?: boolean, placeholderId?: string,
+ *                  separatorId?: string}>}
  */
 export function tokenize(input, shell) {
     const tokens = [];
     if (typeof input !== "string" || input.length === 0) return tokens;
 
     const escapeChar = escapeCharOf(shell);
+    const operators = separatorSpellingsOf(shell);
     let index = 0;
 
     while (index < input.length) {
@@ -79,16 +89,23 @@ export function tokenize(input, shell) {
         // A newline separates statements in both shells; keep it so the
         // translation can be laid out over the same number of lines.
         if (char === "\n") {
-            tokens.push({ type: TOKEN_OPERATOR, value: "\n", start: index, end: index + 1 });
+            tokens.push({
+                type: TOKEN_OPERATOR,
+                value: "\n",
+                separatorId: lookupSeparatorId("\n", shell),
+                start: index,
+                end: index + 1,
+            });
             index += 1;
             continue;
         }
 
-        const operator = operatorAt(input, index);
+        const operator = operatorAt(input, index, operators);
         if (operator) {
             tokens.push({
                 type: TOKEN_OPERATOR,
                 value: operator,
+                separatorId: lookupSeparatorId(operator, shell),
                 start: index,
                 end: index + operator.length,
             });
@@ -112,7 +129,7 @@ export function tokenize(input, shell) {
             }
         }
 
-        tokens.push(readWord(input, index, escapeChar));
+        tokens.push(readWord(input, index, escapeChar, operators));
         index = tokens[tokens.length - 1].end;
     }
 
@@ -124,7 +141,7 @@ export function tokenize(input, shell) {
  * newline or the start of a separator, so `ls|grep` is three tokens while
  * `"a | b"` is one.
  */
-function readWord(input, start, escapeChar) {
+function readWord(input, start, escapeChar, operators) {
     let index = start;
     let quoted = false;
     let unterminated = false;
@@ -145,7 +162,7 @@ function readWord(input, start, escapeChar) {
             continue;
         }
 
-        if (isWhitespace(char) || char === "\n" || operatorAt(input, index)) break;
+        if (isWhitespace(char) || char === "\n" || operatorAt(input, index, operators)) break;
 
         index += 1;
     }

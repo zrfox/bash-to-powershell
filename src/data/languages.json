@@ -4,23 +4,58 @@
         "label": "Bash",
         "caseSensitive": true,
         "escapeChar": "\\",
+        "quoteChars": ["\"", "'"],
         "flagPrefixes": ["--", "-"],
-        "bundledShortFlags": true
+        "bundledShortFlags": true,
+        "separators": {
+            "pipe": "|",
+            "and-then": "&&",
+            "or-else": "||",
+            "sequence": ";",
+            "background": "&",
+            "newline": "\n"
+        }
     },
     "powershell": {
         "id": 2,
-        "label": "PowerShell",
+        "label": "PowerShell 7",
         "caseSensitive": false,
         "escapeChar": "`",
+        "quoteChars": ["\"", "'"],
         "flagPrefixes": ["-"],
-        "bundledShortFlags": false
+        "bundledShortFlags": false,
+        "version": "7",
+        "separators": {
+            "pipe": "|",
+            "and-then": {
+                "token": "&&",
+                "minVersion": "7",
+                "note": "&& needs PowerShell 7; Windows ships 5.1, where it is a syntax error."
+            },
+            "or-else": {
+                "token": "||",
+                "minVersion": "7",
+                "note": "|| needs PowerShell 7; Windows ships 5.1, where it is a syntax error."
+            },
+            "sequence": ";",
+            "background": "&",
+            "newline": "\n"
+        }
     },
     "cmd": {
         "id": 3,
         "label": "CMD",
         "caseSensitive": false,
         "escapeChar": "^",
+        "quoteChars": ["\""],
         "flagPrefixes": ["/", "-"],
-        "bundledShortFlags": false
+        "bundledShortFlags": false,
+        "separators": {
+            "pipe": "|",
+            "and-then": "&&",
+            "or-else": "||",
+            "sequence": "&",
+            "newline": "\n"
+        }
     }
 }

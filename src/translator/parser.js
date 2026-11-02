@@ -23,7 +23,11 @@
  *      flag of that command; otherwise the whole token is unknown.
  *   5. Anything flag-shaped that cannot be resolved becomes an unknown-flag
  *      node, which the renderer prints as `<unknown flag: TOKEN>`.
- *   6. A `<no SHELL equivalent: ID>` placeholder this tool printed is read
+ *   6. Separators are kept by shared id (`pipe`, `and-then`, `or-else`,
+ *      `sequence`, `background`, `newline`) rather than by the character the
+ *      source shell used, because the shells disagree: `;` in bash and
+ *      PowerShell is `&` in CMD, and CMD has no background separator.
+ *   7. A `<no SHELL equivalent: ID>` placeholder this tool printed is read
  *      back as the command or flag it names, so every window gets its own
  *      spelling of it again instead of a copy of another window's placeholder.
  */
@@ -36,6 +40,7 @@ import {
     lookupCommandId,
     lookupFlagId,
 } from "./dictionary.js";
+import { isSeparatorId, lookupSeparatorId } from "./separators.js";
 import { TOKEN_OPERATOR, tokenize } from "./tokenizer.js";
 
 export const NODE_COMMAND = "command";
@@ -65,15 +70,55 @@ export function parse(input, shell) {
 
     for (const token of tokenize(source, shell)) {
         if (token.type === TOKEN_OPERATOR) {
-            items.push(segment, { type: ITEM_OPERATOR, value: token.value });
+            items.push(segment, separatorItem(token.separatorId, token.value));
             segment = emptySegment();
             continue;
         }
+
+        // Rule 7: `<no cmd equivalent: background>` read back in a CMD window
+        // is the separator it names, not an argument.
+        if (isSeparatorId(token.placeholderId)) {
+            items.push(segment, separatorItem(token.placeholderId, token.value));
+            segment = emptySegment();
+            continue;
+        }
+
         addWord(segment, token, shell);
     }
 
     items.push(segment);
     return { shell, source, items };
+}
+
+/**
+ * Separators are stored by id (`sequence`), not by the character the source
+ * shell happened to use, so the renderer can write each target shell's own
+ * spelling: bash `;` -> CMD `&` -> PowerShell `;`.
+ */
+function separatorItem(separatorId, raw) {
+    return { type: ITEM_OPERATOR, id: separatorId ?? lookupSeparatorId(raw, "bash"), value: raw };
+}
+
+const QUOTES = ["'", '"'];
+
+/**
+ * An argument is the user's own text, but whether that text *stays* text
+ * depends on the shell: `a;b` is one word in CMD and two statements in bash.
+ * So a wholly quoted argument is remembered as its quote plus its contents,
+ * and the renderer decides whether the target shell needs those quotes. That
+ * is also what stops quotes from piling up on every hop.
+ */
+function argumentNode(raw, placeholder = false) {
+    // `<unknown flag: -lz>` and the user's own `< in.txt >` are one token and
+    // are never quoted; they are not text the target shell would misread.
+    if (placeholder) return { type: NODE_ARGUMENT, raw, placeholder: true };
+    const quote = raw.length >= 2 && QUOTES.includes(raw[0]) && raw[raw.length - 1] === raw[0]
+        ? raw[0]
+        : null;
+    const value = quote ? raw.slice(1, -1) : raw;
+    // `"a"b"` is quoted in the middle as well; leave that one alone.
+    if (quote && value.includes(quote)) return { type: NODE_ARGUMENT, raw };
+    return quote ? { type: NODE_ARGUMENT, raw, quote, value } : { type: NODE_ARGUMENT, raw };
 }
 
 function addWord(segment, token, shell) {
@@ -100,7 +145,7 @@ function addWord(segment, token, shell) {
     // Rule 3: quoted text is never a flag, even when it starts with a dash, and
     // an `<unknown flag: ...>` placeholder travels back unchanged.
     if (token.quoted || token.placeholder || !looksLikeFlag(raw, shell)) {
-        segment.nodes.push({ type: NODE_ARGUMENT, raw });
+        segment.nodes.push(argumentNode(raw, token.placeholder === true));
         return;
     }
 

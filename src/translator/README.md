@@ -13,6 +13,7 @@ text  ──tokenize(text, shell)──►  tokens
 | --------------- | --- |
 | `tokenizer.js`  | text → words and separators; quotes, escapes, `\|` `&&` `\|\|` `;` `&`, newlines |
 | `parser.js`     | tokens → segments; finds the command, then resolves its flags |
+| `separators.js` | the per-shell separator table: one id per meaning, one spelling per shell |
 | `dictionary.js` | the only place `commands.json` / `languages.json` are indexed |
 | `renderer.js`   | tree → text in a target shell, including the `<...>` placeholders |
 | `index.js`      | `parse`, `render`, `translate(text, from, to)` |
@@ -23,9 +24,26 @@ window calls `render(tree, itsShell)`. Adding a fourth window costs one
 
 ## Rules
 
-1. **Segments.** A line is split on the PowerShell 7 separators `|`, `&&`,
-   `||`, `;`, `&` and on newlines. Bash spells these the same way, so one table
-   serves both shells. A separator inside quotes is text.
+1. **Segments.** A line is split on the separators of the shell it was typed
+   in, read from the per-shell table in `languages.json` (`separators`), and on
+   newlines. The shells disagree, so the table has one **id** per meaning and
+   one spelling per shell:
+
+   | id           | bash | powershell | cmd    |
+   | ------------ | ---- | ---------- | ------ |
+   | `pipe`       | `\|`  | `\|`        | `\|`    |
+   | `and-then`   | `&&` | `&&`       | `&&`   |
+   | `or-else`    | `\|\|` | `\|\|`       | `\|\|`   |
+   | `sequence`   | `;`  | `;`        | `&`    |
+   | `background` | `&`  | `&`        | (none) |
+   | `newline`    | `\n` | `\n`       | `\n`   |
+
+   The tree stores the id, so `ls; cd x` is `dir & cd x` in CMD and
+   `Get-ChildItem; Set-Location x` in PowerShell, and CMD's `&` comes back as
+   bash's `;`. `;` is not a separator in CMD, where it is ordinary argument
+   text. A separator the target shell lacks (`background` in CMD) is written
+   `<no cmd equivalent: background>` like any other missing piece, and is read
+   back as that separator. A separator inside quotes is text.
 2. **Command first.** The first token a segment's *source* shell recognises, by
    primary name **or alias**, becomes the command. Tokens before it produce no
    output (`sudo ls -a` → `Get-ChildItem -Force`), and a segment with no known
@@ -78,7 +96,8 @@ code change.
 ```
 
 `languages.json` carries the per-shell switches the translator reads:
-`caseSensitive`, `escapeChar`, `flagPrefixes`, `bundledShortFlags`.
+`caseSensitive`, `escapeChar`, `quoteChars`, `flagPrefixes`,
+`bundledShortFlags`, `version` and `separators` (the table above; omitting an id means "this shell has none").
 
 ## Out of scope (on purpose)
 

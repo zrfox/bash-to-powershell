@@ -35,7 +35,11 @@ test("non-dash tokens after the command are arguments passed through unchanged",
 });
 
 test("quoted text is an argument even when it starts with a dash", () => {
-    assert.deepEqual(nodes('ls "-a"').slice(1), [{ type: "argument", raw: '"-a"' }]);
+    // A wholly quoted argument also remembers its quote and its contents, so
+    // the renderer can decide whether the target shell needs those quotes.
+    assert.deepEqual(nodes('ls "-a"').slice(1), [
+        { type: "argument", raw: '"-a"', quote: '"', value: "-a" },
+    ]);
 });
 
 test("flags resolve inside the command that owns them", () => {

@@ -11,7 +11,8 @@ text  ──tokenize(text, shell)──►  tokens
 
 | file            | job |
 | --------------- | --- |
-| `tokenizer.js`  | text → words and separators; quotes, escapes, `\|` `&&` `\|\|` `;` `&`, newlines |
+| `separators.js` | the per-shell separator table: one id per meaning, one spelling per shell |
+| `tokenizer.js`  | text → words and separators of the source shell; quotes, escapes, newlines |
 | `parser.js`     | tokens → segments; finds the command, then resolves its flags |
 | `dictionary.js` | the only place `commands.json` / `languages.json` are indexed |
 | `renderer.js`   | tree → text in a target shell, including the `<...>` placeholders |
@@ -23,9 +24,23 @@ window calls `render(tree, itsShell)`. Adding a fourth window costs one
 
 ## Rules
 
-1. **Segments.** A line is split on the PowerShell 7 separators `|`, `&&`,
-   `||`, `;`, `&` and on newlines. Bash spells these the same way, so one table
-   serves both shells. A separator inside quotes is text.
+1. **Segments.** A line is split on the separators of the shell it was typed
+   in, taken from the per-shell `separators` table in `languages.json`, and on
+   newlines. Each separator has a shared id (`pipe`, `and-then`, `or-else`,
+   `sequence`, `background`, `newline`) and one spelling per shell, so bash's
+   `;` is CMD's `&` and PowerShell's `;`, and CMD - which has no `;` and no
+   background separator - gets `<no cmd equivalent: background>` for `ls &`.
+   A separator inside quotes is text, and an argument that is plain text in
+   one shell but syntax in another is quoted on the way in (`echo a;b` in CMD
+   → `echo "a;b"` in bash) and unquoted again on the way back, so quotes never
+   accumulate.
+
+   **PowerShell means PowerShell 7 here.** `&&` and `||` were added in 7;
+   Windows ships PowerShell 5.1 by default, where they are a syntax error.
+   Those two spellings carry a `minVersion` and a `note` in `languages.json`,
+   `renderWithNotes` hands the note to the window, and the page says so above
+   the windows. A `powershell-5.1` shell only has to leave the two ids out of
+   its separator table.
 2. **Command first.** The first token a segment's *source* shell recognises, by
    primary name **or alias**, becomes the command. Tokens before it produce no
    output (`sudo ls -a` → `Get-ChildItem -Force`), and a segment with no known

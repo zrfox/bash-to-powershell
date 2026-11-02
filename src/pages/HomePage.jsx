@@ -78,6 +78,12 @@ function HomePage() {
     return (
         <>
             <div className="outside-input-container-right"></div>
+            <p className="page-note">
+                PowerShell here means <strong>PowerShell 7</strong>. The <code>&amp;&amp;</code> and
+                <code>||</code> separators were added in 7; Windows ships PowerShell 5.1 by
+                default, where those two are a syntax error - use <code>;</code> there, or
+                install PowerShell 7. A window that uses them says so underneath.
+            </p>
             <div className="input-windows-container">
                 <div>
                     <button className="lock-button" onClick={setLockWindowsHandler}>

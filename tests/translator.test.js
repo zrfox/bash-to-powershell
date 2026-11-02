@@ -83,7 +83,7 @@ check("bash", "rm --recursive --force build", "Remove-Item -Recurse -Force build
 check("bash", "ls -z", "Get-ChildItem <unknown flag: -z>");
 check("powershell", "Set-Location -Recurse", "cd <unknown flag: -Recurse>");
 check("powershell", "Remove-Item -rf", "rm <unknown flag: -rf>");
-check("bash", "ls -", "Get-ChildItem <unknown flag: ->");
+check("bash", "ls -", "Get-ChildItem -");
 check("bash", "ls -laR", "Get-ChildItem <no powershell equivalent: long-format> -Force -Recurse");
 
 // PowerShell-only flags have no bash spelling.
@@ -143,12 +143,8 @@ test("one parse feeds every window", () => {
         "Get-ChildItem -Force | Select-String <no powershell equivalent: line-numbers> TODO",
     );
     assert.equal(render(parsed, "bash"), "ls -a | grep -n TODO");
-    // A shell with no entries for these commands still renders honestly.
-    assert.equal(
-        render(parsed, "cmd"),
-        "<no cmd equivalent: list-directory> <no cmd equivalent: all-files> | "
-            + "<no cmd equivalent: search-text> <no cmd equivalent: line-numbers> TODO",
-    );
+    // CMD writes its own spellings from the same tree.
+    assert.equal(render(parsed, "cmd"), "dir /a | findstr /n TODO");
 });
 
 test("unknown shells are handled without throwing", () => {
@@ -159,9 +155,9 @@ test("unknown shells are handled without throwing", () => {
 
 test("translations survive a round trip when the user flips direction", () => {
     const cases = [
-        ["bash", "cat -n", "cat <no powershell equivalent: number-lines>"],
+        ["bash", "cat -n", "cat -n"],
         ["bash", "ls -lz /tmp", "ls <unknown flag: -lz> /tmp"],
-        ["bash", "grep -i 'a | b' file", "grep <no powershell equivalent: case-insensitive> 'a | b' file"],
+        ["bash", "grep -i 'a | b' file", "grep -i 'a | b' file"],
     ];
     for (const [shell, input, expectedBack] of cases) {
         const translated = translate(input, shell, other(shell));

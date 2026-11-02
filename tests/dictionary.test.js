@@ -41,7 +41,7 @@ test("flags are resolved per command, never from a global map", () => {
 
 test("a missing target spelling is reported as null, not guessed", () => {
     assert.equal(getFlagToken("view-file", "number-lines", "powershell"), null);
-    assert.equal(getCommandWord("list-directory", "cmd"), null);
+    assert.equal(getCommandWord("print-working-directory", "cmd"), null);
 });
 
 test("bundles only expand for shells that allow them and only when every letter fits", () => {

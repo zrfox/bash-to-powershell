@@ -11,8 +11,17 @@
  */
 
 export { parse } from "./parser.js";
-export { render } from "./renderer.js";
+export { render, renderWithNotes } from "./renderer.js";
 export { tokenize, OPERATORS, WRITTEN_PLACEHOLDER } from "./tokenizer.js";
+export {
+    getSeparatorToken,
+    isSeparatorId,
+    lookupSeparatorId,
+    needsQuoting,
+    separatorRequirement,
+    separatorSpellingsOf,
+    shellVersion,
+} from "./separators.js";
 export {
     getCommand,
     getCommandWord,

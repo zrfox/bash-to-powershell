@@ -43,7 +43,7 @@ test("only the id matters, not the shell the placeholder names", () => {
 
 test("a shell with no spelling either prints its own placeholder, never a copy", () => {
     const parsed = parse("Remove-Item <no powershell equivalent: interactive>", "powershell");
-    assert.equal(render(parsed, "cmd"), "<no cmd equivalent: remove-files> <no cmd equivalent: interactive>");
+    assert.equal(render(parsed, "cmd"), "del /p");
     assert.equal(render(parsed, "powershell"), "Remove-Item <no powershell equivalent: interactive>");
     // pwd has no such flag at all: still this window's own placeholder.
     assert.equal(
@@ -74,7 +74,7 @@ test("everything the renderer writes in angle brackets is a written placeholder"
     const outputs = [
         translate("ls -l -z", "bash", "powershell"),
         translate("Get-ChildItem -Directory", "powershell", "bash"),
-        translate("ls -a", "bash", "cmd"),
+        translate("ls -r", "bash", "cmd"),
     ];
     for (const output of outputs) {
         const written = output.match(/<[^<>]*>/g);

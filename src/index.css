@@ -125,3 +125,26 @@ textarea {
     filter: grayscale(100%); 
 
 }
+/* Per-window caveats, e.g. "&& needs PowerShell 7". */
+.shell-notes {
+  list-style: none;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  max-width: 28rem;
+  font-size: 0.8rem;
+  text-align: left;
+  color: #b06000;
+}
+
+.shell-notes li {
+  margin-top: 0.15rem;
+}
+
+/* Page-level caveat above the windows. */
+.page-note {
+  max-width: 48rem;
+  margin: 0 auto 0.5rem;
+  font-size: 0.85rem;
+  text-align: center;
+  opacity: 0.85;
+}
