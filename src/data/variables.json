@@ -1,0 +1,65 @@
+[
+    {
+        "id": "home",
+        "description": "Home directory of the current user",
+        "shells": {
+            "bash": { "name": "HOME" },
+            "cmd": { "name": "USERPROFILE" },
+            "powershell": { "name": "HOME", "aliases": ["env:HOME", "env:USERPROFILE"] }
+        }
+    },
+    {
+        "id": "user",
+        "description": "Name of the current user",
+        "shells": {
+            "bash": { "name": "USER", "aliases": ["LOGNAME"] },
+            "cmd": { "name": "USERNAME" },
+            "powershell": { "name": "env:USERNAME", "aliases": ["env:USER", "env:LOGNAME"] }
+        }
+    },
+    {
+        "id": "hostname",
+        "description": "Name of this computer",
+        "shells": {
+            "bash": { "name": "HOSTNAME" },
+            "cmd": { "name": "COMPUTERNAME" },
+            "powershell": { "name": "env:COMPUTERNAME", "aliases": ["env:HOSTNAME"] }
+        }
+    },
+    {
+        "id": "working-directory",
+        "description": "Current working directory",
+        "shells": {
+            "bash": { "name": "PWD" },
+            "cmd": { "name": "CD" },
+            "powershell": { "name": "PWD", "aliases": ["env:PWD"] }
+        }
+    },
+    {
+        "id": "temp-directory",
+        "description": "Directory for temporary files",
+        "shells": {
+            "bash": { "name": "TMPDIR" },
+            "cmd": { "name": "TEMP", "aliases": ["TMP"] },
+            "powershell": { "name": "env:TEMP", "aliases": ["env:TMP", "env:TMPDIR"] }
+        }
+    },
+    {
+        "id": "path",
+        "description": "Directories searched for commands",
+        "shells": {
+            "bash": { "name": "PATH" },
+            "cmd": { "name": "PATH" },
+            "powershell": { "name": "env:PATH" }
+        }
+    },
+    {
+        "id": "shell",
+        "description": "The command interpreter",
+        "shells": {
+            "bash": { "name": "SHELL" },
+            "cmd": { "name": "COMSPEC" },
+            "powershell": { "name": "env:COMSPEC", "aliases": ["env:SHELL"] }
+        }
+    }
+]

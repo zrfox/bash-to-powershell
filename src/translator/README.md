@@ -14,6 +14,8 @@ text  ──tokenize(text, shell)──►  tokens
 | `tokenizer.js`  | text → words and separators; quotes, escapes, `\|` `&&` `\|\|` `;` `&`, newlines |
 | `parser.js`     | tokens → segments; finds the command, then resolves its flags |
 | `separators.js` | the per-shell separator table: one id per meaning, one spelling per shell |
+| `variables.js`  | the per-shell variable table (`HOME` = `USERPROFILE` = `$HOME`) and variable syntax |
+| `words.js`      | reads an argument holding `$` or `%` into text / variable parts, and writes it for a target |
 | `dictionary.js` | the only place `commands.json` / `languages.json` are indexed |
 | `renderer.js`   | tree → text in a target shell, including the `<...>` placeholders |
 | `index.js`      | `parse`, `render`, `translate(text, from, to)` |
@@ -71,6 +73,30 @@ window calls `render(tree, itsShell)`. Adding a fourth window costs one
    - `<no TARGET equivalent: COMMAND-ID>` – recognised command, no counterpart
    - `<unknown flag: TOKEN>` – flag-shaped token the command does not define
 
+8. **`$` and `%` are read in the source shell's rules.** `$HOME` is a
+   variable in bash and PowerShell and plain text in CMD; `%PATH%` is a
+   variable in CMD and plain text in the other two. An argument that holds
+   either character is read once, in the shell it was typed in, into parts
+   (text / variable / raw - `words.js`) and written again from those parts, so
+   `echo $HOME` typed in CMD is `echo '$HOME'` in bash and
+   `Write-Output '$HOME'` in PowerShell, still text, while `echo %PATH%` is
+   `echo $PATH` and `Write-Output $env:PATH`.
+
+   Names the shells spell differently share an id in `variables.json`
+   (`HOME` = `USERPROFILE` = PowerShell's `$HOME`, `USER` = `USERNAME`, ...);
+   any other name is carried over as it is, and PowerShell writes it
+   `$env:NAME`. Quotes are worked out from what the target shell needs and are
+   never copied, so this rule and the separator rule (1) make one decision
+   and quotes neither pile up nor get lost: `echo a;$HOME` in CMD is
+   `echo 'a;$HOME'` in bash and comes back as `echo a;$HOME`.
+
+   Live syntax that is not a plain variable (`$1`, `$(date)`, `${X:-d}`,
+   `$true`, `%ERRORLEVEL%`, `%X:~0,5%`) is passed through as written. CMD reads
+   `%` across the whole line, so a `%` that is only text is written `^%` as
+   soon as the line holds another `%` (`echo 100%` stays as it is). Whether a
+   `^%` followed by a real `%NAME%` on the same line is paired with it has not
+   been confirmed against cmd.exe, so the window says so (`renderWithNotes`).
+
 ## Data shape
 
 `commands.json` is the whole dictionary; adding a command or a flag needs no
@@ -97,11 +123,30 @@ code change.
 
 `languages.json` carries the per-shell switches the translator reads:
 `caseSensitive`, `escapeChar`, `quoteChars`, `flagPrefixes`,
-`bundledShortFlags`, `version` and `separators` (the table above; omitting an id means "this shell has none").
+`bundledShortFlags`, `version`, `separators` (the table above; omitting an id means "this shell has none")
+and a `variables` block (`syntax`, `scope`, `textSigils`, `literalQuote`, `automatic`) that says how the
+shell writes a variable and which characters start one.
+
+`variables.json` maps the variable names the shells spell differently, one id
+per meaning, like `commands.json` does for commands; adding one needs no code
+change.
+
+```jsonc
+{
+  "id": "home",
+  "shells": {
+    "bash":       { "name": "HOME" },
+    "cmd":        { "name": "USERPROFILE" },
+    "powershell": { "name": "HOME", "aliases": ["env:HOME", "env:USERPROFILE"] }
+  }
+}
+```
 
 ## Out of scope (on purpose)
 
-Variable expansion, globs, redirections (`>`, `2>&1`), subshells/grouping,
+Variable expansion beyond a plain name (`$1`, `$(...)`, `${X:-d}`, `%X:~0,5%`,
+`%~dp0`, `%1` in batch files and CMD's `%%`), globs, redirections (`>`, `2>&1`),
+subshells/grouping,
 flags that take values (`-TotalCount 5` – the flag is recognised, the value is
 just passed along as an argument), PowerShell parameter abbreviation (`-Rec`),
 command substitution, line continuations. Those tokens are passed through

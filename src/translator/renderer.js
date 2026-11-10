@@ -16,6 +16,12 @@
  * the target shell does not have becomes
  * `<no TARGET equivalent: SEPARATOR-ID>`, like any other missing piece.
  *
+ * Variables are translated the same way. An argument that held `$` or `%` was
+ * read into parts (text / variable / raw) by the parser; each target writes
+ * those parts in its own syntax, so CMD's `%PATH%` is `$PATH` in bash and
+ * `$env:PATH` in PowerShell, while CMD's `$HOME` - plain text there - is
+ * written `'$HOME'` so that it stays text. See words.js.
+ *
  * Spacing follows the way the separators are normally written: `;` hugs the
  * word before it, everything else gets a space on each side, and a newline
  * stays a newline. A separator next to a segment that produced no output is
@@ -40,6 +46,8 @@ import {
     NODE_FLAG,
     NODE_UNKNOWN_FLAG,
 } from "./parser.js";
+import { encodeWord, percentsIn, textPercentsIn } from "./words.js";
+import { variableSyntaxOf } from "./variables.js";
 
 const noEquivalent = (shell, id) => `<no ${shell} equivalent: ${id}>`;
 const unknownFlag = raw => `<unknown flag: ${raw}>`;
@@ -51,8 +59,17 @@ const unknownFlag = raw => `<unknown flag: ${raw}>`;
  * that would not - quotes that this tool added do not survive the next hop, so
  * they never pile up (`a;b` -> `"a;b"` -> `a;b`, not `"""a;b"""`).
  */
-function renderArgument(node, targetShell, sourceShell) {
+function renderArgument(node, targetShell, sourceShell, line) {
     if (node.placeholder) return node.raw;
+
+    // `$` and `%` (see words.js): the word was read into parts by the shell it
+    // came from, and is written again from them. The quotes are worked out from
+    // what the parts need in the target, not copied, so they cannot pile up.
+    if (node.parts) {
+        // A window of the same shell shows exactly what was typed.
+        if (targetShell === sourceShell) return node.raw;
+        return encodeWord(node, targetShell, sourceShell, line);
+    }
 
     const quote = node.quote ?? null;
     const value = node.value ?? node.raw;
@@ -74,7 +91,7 @@ function renderArgument(node, targetShell, sourceShell) {
     return quoteFor(value, targetShell);
 }
 
-function renderNode(node, targetShell, sourceShell) {
+function renderNode(node, targetShell, sourceShell, line) {
     switch (node.type) {
         case NODE_COMMAND:
             return getCommandWord(node.id, targetShell) ?? noEquivalent(targetShell, node.id);
@@ -83,17 +100,57 @@ function renderNode(node, targetShell, sourceShell) {
         case NODE_UNKNOWN_FLAG:
             return unknownFlag(node.raw);
         case NODE_ARGUMENT:
-            return renderArgument(node, targetShell, sourceShell);
+            return renderArgument(node, targetShell, sourceShell, line);
         default:
             return "";
     }
 }
 
-function renderSegment(segment, targetShell, sourceShell) {
+function renderSegment(segment, targetShell, sourceShell, line = {}) {
     return segment.nodes
-        .map(node => renderNode(node, targetShell, sourceShell))
+        .map(node => renderNode(node, targetShell, sourceShell, line))
         .filter(part => part.length > 0)
         .join(" ");
+}
+
+/**
+ * CMD expands `%` across the whole line it reads, every `&`-chained command
+ * on it included, by pairing each `%` with the next one. A `%` that is only
+ * text must therefore be written so it cannot pair: `^%`. That is needed as
+ * soon as the line holds another `%` (a variable counts two), and not before,
+ * so `echo 100%` stays `echo 100%`. Other shells have no such rule.
+ *
+ * @returns {Map<object, {escapePercent: boolean}>} one entry per segment
+ */
+function lineContexts(parsed, targetShell) {
+    const contexts = new Map();
+    if (variableSyntaxOf(targetShell)?.syntax !== "cmd" || parsed.shell === targetShell) return contexts;
+
+    let group = [];
+    const close = () => {
+        let total = 0;
+        let text = 0;
+        for (const segment of group) {
+            for (const node of segment.nodes) {
+                if (!node.parts) continue;
+                total += percentsIn(node.parts);
+                text += textPercentsIn(node.parts);
+            }
+        }
+        const context = { escapePercent: text > 0 && total >= 2 };
+        for (const segment of group) contexts.set(segment, context);
+        group = [];
+    };
+
+    for (const item of parsed.items) {
+        if (item.type === ITEM_OPERATOR) {
+            if (item.id === SEPARATOR_NEWLINE) close();
+        } else if (item.commandId !== null) {
+            group.push(item);
+        }
+    }
+    close();
+    return contexts;
 }
 
 /**
@@ -115,10 +172,30 @@ function joinWith(separatorId, targetShell) {
 }
 
 /**
+ * A `%` written as `^%` does not start a variable, but CMD still pairs percent
+ * signs as it reads the line, and whether a `^%` followed by a real `%NAME%`
+ * on the same line pairs with it could not be confirmed against cmd.exe. So
+ * the window says so, per line, instead of claiming a line it cannot vouch for.
+ */
+function percentPairingNote(text, parsed, targetShell) {
+    const syntax = variableSyntaxOf(targetShell);
+    if (syntax?.syntax !== "cmd" || parsed.shell === targetShell || !syntax.percentPairingNote) return null;
+
+    for (const line of text.split("\n")) {
+        const escaped = line.indexOf("^%");
+        if (escaped >= 0 && /(?<!\^)%[A-Za-z_][A-Za-z0-9_()]*%/.test(line.slice(escaped + 2))) {
+            return { shell: targetShell, id: "percent-pairing", minVersion: null, note: syntax.percentPairingNote };
+        }
+    }
+    return null;
+}
+
+/**
  * Same as render(), plus the caveats that belong to the line it just wrote.
- * Today that is the PowerShell 7 one: `&&` and `||` are 7-only syntax and the
+ * The first is the PowerShell 7 one: `&&` and `||` are 7-only syntax and the
  * 5.1 that ships with Windows fails on them, so the window says so instead of
- * handing the user a line that does not run on their machine.
+ * handing the user a line that does not run on their machine. The second is
+ * CMD's `%` pairing (see percentPairingNote).
  *
  * @returns {{text: string, notes: Array<{shell, id, minVersion, note}>}}
  */
@@ -138,6 +215,9 @@ export function renderWithNotes(parsed, targetShell) {
         notes.push(requirement);
     }
 
+    const pairing = percentPairingNote(text, parsed, targetShell);
+    if (pairing) notes.push(pairing);
+
     return { text, notes };
 }
 
@@ -151,6 +231,7 @@ export function render(parsed, targetShell) {
 
     let output = "";
     let pendingOperator = null;
+    const contexts = lineContexts(parsed, targetShell);
 
     for (const item of parsed.items) {
         if (item.type === ITEM_OPERATOR) {
@@ -160,7 +241,7 @@ export function render(parsed, targetShell) {
             continue;
         }
 
-        const text = renderSegment(item, targetShell, parsed.shell);
+        const text = renderSegment(item, targetShell, parsed.shell, contexts.get(item));
         if (text.length === 0) continue;
 
         if (output.length === 0) {

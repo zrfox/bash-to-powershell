@@ -7,6 +7,12 @@
         "quoteChars": ["\"", "'"],
         "flagPrefixes": ["--", "-"],
         "bundledShortFlags": true,
+        "variables": {
+            "syntax": "posix",
+            "textSigils": ["$"],
+            "literalQuote": "'",
+            "automatic": ["RANDOM", "SECONDS", "LINENO", "BASHPID", "PPID", "UID", "EUID"]
+        },
         "separators": {
             "pipe": "|",
             "and-then": "&&",
@@ -25,6 +31,16 @@
         "flagPrefixes": ["-"],
         "bundledShortFlags": false,
         "version": "7",
+        "variables": {
+            "syntax": "powershell",
+            "scope": "env:",
+            "textSigils": ["$"],
+            "literalQuote": "'",
+            "automatic": [
+                "true", "false", "null", "_", "args", "input", "PSItem", "PSScriptRoot", "PSCommandPath",
+                "MyInvocation", "Error", "Host", "LASTEXITCODE", "PID", "PSVersionTable", "Matches", "PROFILE"
+            ]
+        },
         "separators": {
             "pipe": "|",
             "and-then": {
@@ -50,6 +66,13 @@
         "quoteChars": ["\""],
         "flagPrefixes": ["/", "-"],
         "bundledShortFlags": false,
+        "variables": {
+            "syntax": "cmd",
+            "textSigils": ["%"],
+            "literalQuote": null,
+            "percentPairingNote": "A % that is plain text comes before a variable on this line. CMD pairs percent signs as it reads a line, so at a prompt the two may be read together; if the result looks wrong, put the variable on its own line.",
+            "automatic": ["ERRORLEVEL", "DATE", "TIME", "CMDCMDLINE", "CMDEXTVERSION", "HIGHESTNUMANODENUMBER"]
+        },
         "separators": {
             "pipe": "|",
             "and-then": "&&",

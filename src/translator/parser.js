@@ -30,6 +30,12 @@
  *   7. A `<no SHELL equivalent: ID>` placeholder this tool printed is read
  *      back as the command or flag it names, so every window gets its own
  *      spelling of it again instead of a copy of another window's placeholder.
+ *   8. An argument that contains `$` or `%` is read in the rules of the shell
+ *      it was typed in: `$HOME` is a variable in bash and PowerShell but plain
+ *      text in CMD, `%PATH%` the other way round. The node keeps its `raw` text
+ *      and gains `parts` (text / variable / raw, see words.js), which is what
+ *      each target shell writes its own spelling from. Words without either
+ *      character are untouched.
  */
 
 import {
@@ -42,6 +48,7 @@ import {
 } from "./dictionary.js";
 import { isSeparatorId, lookupSeparatorId } from "./separators.js";
 import { TOKEN_OPERATOR, tokenize } from "./tokenizer.js";
+import { decodeWord } from "./words.js";
 
 export const NODE_COMMAND = "command";
 export const NODE_FLAG = "flag";
@@ -108,10 +115,20 @@ const QUOTES = ["'", '"'];
  * and the renderer decides whether the target shell needs those quotes. That
  * is also what stops quotes from piling up on every hop.
  */
-function argumentNode(raw, placeholder = false) {
+function argumentNode(raw, placeholder = false, shell = null) {
     // `<unknown flag: -lz>` and the user's own `< in.txt >` are one token and
     // are never quoted; they are not text the target shell would misread.
     if (placeholder) return { type: NODE_ARGUMENT, raw, placeholder: true };
+
+    // Rule 8: `$` and `%` mean different things in each shell, so the word is
+    // read once here and never copied across as text.
+    const decoded = shell ? decodeWord(raw, shell) : null;
+    if (decoded) {
+        return decoded.quote
+            ? { type: NODE_ARGUMENT, raw, parts: decoded.parts, quote: decoded.quote, value: raw.slice(1, -1) }
+            : { type: NODE_ARGUMENT, raw, parts: decoded.parts };
+    }
+
     const quote = raw.length >= 2 && QUOTES.includes(raw[0]) && raw[raw.length - 1] === raw[0]
         ? raw[0]
         : null;
@@ -145,7 +162,7 @@ function addWord(segment, token, shell) {
     // Rule 3: quoted text is never a flag, even when it starts with a dash, and
     // an `<unknown flag: ...>` placeholder travels back unchanged.
     if (token.quoted || token.placeholder || !looksLikeFlag(raw, shell)) {
-        segment.nodes.push(argumentNode(raw, token.placeholder === true));
+        segment.nodes.push(argumentNode(raw, token.placeholder === true, shell));
         return;
     }
 

@@ -30,6 +30,14 @@ export {
     languages,
     shellNames,
 } from "./dictionary.js";
+export {
+    getVariableName,
+    isAutomaticVariable,
+    lookupVariableId,
+    variableIds,
+    variableSyntaxOf,
+} from "./variables.js";
+export { decodeWord, encodeWord, hasSigil } from "./words.js";
 
 import { parse } from "./parser.js";
 import { render } from "./renderer.js";
