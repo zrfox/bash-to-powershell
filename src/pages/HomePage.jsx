@@ -10,7 +10,10 @@ import { ENABLED_SHELLS } from "../config/shells";
 
 import { useSyncedTextAreaSize } from "../hooks/useSyncedTextAreaSize";
 
-const PLACEHOLDER_TEXT = "Type a command here and see the equivalent in another window!";
+import { windowView } from "../utils/windowView.js";
+
+// Display name of a shell ("PowerShell 7"), falling back to its id.
+const shellLabel = shell => languages[shell]?.label ?? shell;
 
 function HomePage() {
     const [inputWindows, setInputWindows] = useState([
@@ -18,32 +21,18 @@ function HomePage() {
         { id: nanoid(), language: "powershell" },
     ]);
     const [dialogOpen, setDialog] = useState(false);
-    const [activeWindowId, setActiveWindowId] = useState();
-    // Window the text below was typed in. Clicking another window makes that
-    // one active, but this one stays the source until the user edits there.
+    // Window the text below was typed in. Focusing another window changes
+    // nothing; it only becomes the source once the user edits there.
     const [sourceWindowId, setSourceWindowId] = useState();
-    // State for initial page load. Allows display of placeholder text in all windows.
-    const [activeWindowsBoolean, setActiveWindowsBoolean] = useState(false);
-    // Text exactly as typed in the source window.
-    const [text, setText] = useState(PLACEHOLDER_TEXT);
+    // Text exactly as typed in the source window. Empty until the user types,
+    // which is when every window shows its placeholder hint.
+    const [text, setText] = useState("");
     // Parse tree of that text. It is shell independent, so every other window
     // renders itself from this one tree instead of re-parsing the input.
     const [parsedLine, setParsedLine] = useState(() => parse("", "bash"));
     // maintains uniform window size for all InputWindows
     const [lockWindows, setLockWindows] = useState(true);
     const registerTextArea = useSyncedTextAreaSize(lockWindows); // must come after lockWindows
-
-    function setActiveWindowIdHandler(windowId, languageName) {
-        if (!activeWindowsBoolean) {
-            // first activation: clear placeholder text
-            setText("");
-            setParsedLine(parse("", languageName));
-            setActiveWindowsBoolean(true);
-        }
-        // Activating a window changes no text anywhere: every window keeps
-        // what it shows until the user edits one (setTextHandler).
-        setActiveWindowId(windowId);
-    }
 
     function openDialog() {
         setDialog(true);
@@ -63,12 +52,12 @@ function HomePage() {
     }
 
     // Single entry point for user input: store the raw text and parse it once
-    // in the shell it was typed in. Only the active window takes input, so it
-    // becomes the source the other windows are translated from.
-    function setTextHandler(inputText, languageName) {
+    // in the shell it was typed in. The window that was edited becomes the
+    // source the other windows are translated from.
+    function editInputWindow(inputWindow, inputText) {
         setText(inputText);
-        setParsedLine(parse(inputText, languageName));
-        setSourceWindowId(activeWindowId);
+        setParsedLine(parse(inputText, inputWindow.language));
+        setSourceWindowId(inputWindow.id);
     }
 
     function setLockWindowsHandler() {
@@ -109,22 +98,25 @@ function HomePage() {
                         Add
                     </button>
                 </div>
-                {inputWindows.map(window => (
-                    <InputWindow
-                        key={window.id}
-                        languageName={window.language}
-                        onRemove={() => removeInputWindow(window.id)}
-                        setTextHandler={setTextHandler}
-                        nId={window.id}
-                        parsedLine={parsedLine}
-                        setActiveWindowIdHandler={setActiveWindowIdHandler}
-                        activeWindowId={activeWindowId}
-                        sourceWindowId={sourceWindowId}
-                        text={text}
-                        registerTextArea={registerTextArea}
-                        activeWindowsBoolean={activeWindowsBoolean}
-                    />
-                ))}
+                {inputWindows.map(inputWindow => {
+                    const { value, notes } = windowView({
+                        shell: inputWindow.language,
+                        text,
+                        parsedLine,
+                        isSource: inputWindow.id === sourceWindowId,
+                    });
+                    return (
+                        <InputWindow
+                            key={inputWindow.id}
+                            label={shellLabel(inputWindow.language)}
+                            value={value}
+                            notes={notes}
+                            onTextChange={inputText => editInputWindow(inputWindow, inputText)}
+                            onRemove={() => removeInputWindow(inputWindow.id)}
+                            registerTextArea={registerTextArea}
+                        />
+                    );
+                })}
             </div>
         </>
     );

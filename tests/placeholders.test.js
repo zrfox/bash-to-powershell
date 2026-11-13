@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { parse, render, tokenize, translate, WRITTEN_PLACEHOLDER } from "../src/translator/index.js";
-import { selectionToErase } from "../src/utils/placeholderSelection.js";
+import { selectionToErase, selectPlaceholderBeforeErase } from "../src/utils/placeholderSelection.js";
 
 const other = shell => (shell === "bash" ? "powershell" : "bash");
 
@@ -132,4 +132,36 @@ test("text that is not a written placeholder is left to the key", () => {
     assert.equal(selectionToErase("cat < in.txt >", 14, 14, false), null);
     assert.equal(selectionToErase("<no powershell equivalent: interactiv", 37, 37, false), null);
     assert.equal(selectionToErase("", 0, 0, false), null);
+});
+
+/** A keydown on a textarea holding `value` with the caret (or selection) given. */
+function keydown(key, value, start, end = start) {
+    const textarea = {
+        value,
+        selectionStart: start,
+        selectionEnd: end,
+        setSelectionRange(from, to) {
+            this.selectionStart = from;
+            this.selectionEnd = to;
+        },
+    };
+    selectPlaceholderBeforeErase({ key, currentTarget: textarea });
+    return textarea;
+}
+
+test("Backspace and Delete select the whole placeholder for the key to erase", () => {
+    const back = keydown("Backspace", TEXT, END);
+    assert.deepEqual([back.selectionStart, back.selectionEnd], [START, END]);
+
+    const forward = keydown("Delete", TEXT, START);
+    assert.deepEqual([forward.selectionStart, forward.selectionEnd], [START, END]);
+});
+
+test("other keys, and Backspace or Delete away from a placeholder, leave the selection alone", () => {
+    for (const key of ["a", "ArrowLeft", "Enter"]) {
+        const textarea = keydown(key, TEXT, END);
+        assert.deepEqual([textarea.selectionStart, textarea.selectionEnd], [END, END], key);
+    }
+    const plain = keydown("Backspace", "rm -i notes.txt", 5);
+    assert.deepEqual([plain.selectionStart, plain.selectionEnd], [5, 5]);
 });

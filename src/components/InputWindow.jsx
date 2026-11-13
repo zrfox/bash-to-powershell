@@ -1,72 +1,64 @@
 import { useId, useRef, useLayoutEffect } from "react";
 
-import { renderWithNotes } from "../translator/index.js";
-import { selectionToErase } from "../utils/placeholderSelection.js";
+import { selectPlaceholderBeforeErase } from "../utils/placeholderSelection.js";
 
-function InputWindow({
-    onRemove,
-    languageName,
-    setTextHandler,
-    nId,
-    setActiveWindowIdHandler,
-    parsedLine,
-    activeWindowId,
-    sourceWindowId,
-    text,
-    registerTextArea,
-    activeWindowsBoolean,
-}) {
+// Hint shown in every window while it is empty.
+const PLACEHOLDER_TEXT = "Type a command here and see the equivalent in another window!";
+
+/**
+ * One shell's window: a textarea, its caveats, and a close button. It only
+ * displays what it is given; which text it shows is decided by the parent
+ * (see windowView) and which window counts as the source is the parent's state.
+ *
+ * @param {object} props
+ * @param {string} props.label        shell's display name ("PowerShell 7")
+ * @param {string} props.value        text to show
+ * @param {Array<{id: string, note: string}>} props.notes
+ *        caveats on `value`, listed under the textarea, e.g. "&& needs PowerShell 7"
+ * @param {(text: string) => void} props.onTextChange  the user edited this window
+ * @param {() => void} props.onRemove                   the user closed this window
+ * @param {(el: HTMLTextAreaElement) => () => void} props.registerTextArea
+ *        joins the textarea to the size shared by all windows; returns its cleanup
+ */
+function InputWindow({ label, value, notes, onTextChange, onRemove, registerTextArea }) {
     const inputTextAreaId = useId();
+    const notesId = useId();
     const textAreaRef = useRef(null);
 
-    // Registers on mount (including newly added windows); the returned cleanup
-    // stops observing this textarea when the window is closed.
+    // A layout effect, not a plain one, so the shared size is applied before the
+    // browser paints and a window added later never shows up at the wrong size.
+    // The returned cleanup stops observing this textarea when the window closes.
     useLayoutEffect(() => registerTextArea(textAreaRef.current), [registerTextArea]);
-
-    const isActive = nId === activeWindowId;
-    const isSource = nId === sourceWindowId;
-
-    // The source window shows what the user typed; every other window renders
-    // the shared parse tree into its own shell. `notes` are the caveats of the
-    // line this window is showing, e.g. "&& needs PowerShell 7".
-    const rendered = renderWithNotes(parsedLine, languageName);
-    const showRendered = !(isSource || !activeWindowsBoolean);
-    const valueText = showRendered ? rendered.text : text;
-    const notes = showRendered ? rendered.notes : [];
 
     return (
         <div className="input-window">
             <div className="close-button-container">
-                <button className="close-button" onClick={onRemove}>
+                <button className="close-button" aria-label={`Close ${label} window`} onClick={onRemove}>
                     x
                 </button>
             </div>
-            <div>{languageName}</div>
-            <label htmlFor={inputTextAreaId}></label>
+            <label className="input-window-label" htmlFor={inputTextAreaId}>
+                {label}
+            </label>
             <textarea
                 ref={textAreaRef}
                 id={inputTextAreaId}
-                name="inputTextArea"
-                onFocus={() => {
-                    if (!isActive) setActiveWindowIdHandler(nId, languageName);
-                }}
-                onKeyDown={e => {
-                    // One Backspace/Delete erases a whole placeholder: select it
-                    // and let the key delete the selection as it normally would.
-                    if (e.key !== "Backspace" && e.key !== "Delete") return;
-                    const { value, selectionStart, selectionEnd } = e.target;
-                    const range = selectionToErase(value, selectionStart, selectionEnd, e.key === "Delete");
-                    if (range) e.target.setSelectionRange(range.start, range.end);
-                }}
-                onChange={e => {
-                    if (isActive) setTextHandler(e.target.value, languageName);
-                }}
-                value={valueText}
+                placeholder={PLACEHOLDER_TEXT}
+                // Shell commands, not prose: no red squiggles under `Get-ChildItem`,
+                // and no mobile keyboard turning `ls` into `Ls`, which bash would
+                // not recognise.
+                spellCheck={false}
+                autoCapitalize="off"
+                autoCorrect="off"
+                aria-describedby={notes.length > 0 ? notesId : undefined}
+                onKeyDown={selectPlaceholderBeforeErase}
+                onChange={e => onTextChange(e.currentTarget.value)}
+                value={value}
             />
             {notes.length > 0 ? (
-                <ul className="shell-notes" role="note">
-                    {notes.map(note => (
-                        <li key={note.id}>⚠ {note.note}</li>
+                <ul id={notesId} className="shell-notes">
+                    {notes.map(({ id, note }) => (
+                        <li key={id}>⚠ {note}</li>
                     ))}
                 </ul>
             ) : null}

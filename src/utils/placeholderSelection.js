@@ -40,3 +40,20 @@ export function selectionToErase(text, start, end, forward) {
 
     return from === start && to === end ? null : { start: from, end: to };
 }
+
+/**
+ * onKeyDown handler for a window's textarea. On Backspace or Delete it selects
+ * the whole placeholder the caret is in or next to (see selectionToErase) and
+ * leaves the key to delete that selection the way it deletes any other; every
+ * other key is left alone.
+ *
+ * @param {{key: string, currentTarget: HTMLTextAreaElement}} event
+ */
+export function selectPlaceholderBeforeErase(event) {
+    if (event.key !== "Backspace" && event.key !== "Delete") return;
+
+    const textarea = event.currentTarget;
+    const { value, selectionStart, selectionEnd } = textarea;
+    const range = selectionToErase(value, selectionStart, selectionEnd, event.key === "Delete");
+    if (range) textarea.setSelectionRange(range.start, range.end);
+}
