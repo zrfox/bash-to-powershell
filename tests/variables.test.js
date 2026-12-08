@@ -413,9 +413,22 @@ test("lookups resolve names per shell and give the spelling back", () => {
 
 // The point of all of the above: run what we wrote for bash in bash and
 // compare with what the shell it came from would have printed.
-const bashAvailable = spawnSync("bash", ["-c", "echo ok"], { encoding: "utf8" }).stdout === "ok\n";
+//
+// The tests run bash with a small made-up environment, PATH included. On
+// Windows, Node looks the program up in the PATH it is given, so a POSIX
+// PATH like "/usr/bin:/bin" finds nothing there. Ask bash for its own full
+// path once, using the real PATH, and start that file from then on.
+// (cygpath turns Git Bash's /usr/bin/bash into a path Windows can open.)
+const BASH = spawnSync("bash", ["-c", 'command -v cygpath >/dev/null && cygpath -w "$BASH" || printf "%s" "$BASH"'], { encoding: "utf8" }).stdout?.trim() || "bash";
 
-const runBash = (line, env) => spawnSync("bash", ["--norc", "--noprofile", "-c", line], { encoding: "utf8", env }).stdout;
+const bashAvailable = spawnSync(BASH, ["-c", "echo ok"], { encoding: "utf8", env: { PATH: "/usr/bin:/bin" } }).stdout === "ok\n";
+
+// The script goes in on stdin, not as a `-c` argument: Windows passes
+// arguments as one command line that Git Bash splits again by its own rules,
+// which mangles words like \"...\` before bash ever sees them.
+const spawnBash = (script, options) => spawnSync(BASH, ["--norc", "--noprofile", "-s"], { encoding: "utf8", ...options, input: script });
+
+const runBash = (line, env) => spawnBash(line, { env }).stdout;
 
 const ENVIRONMENT = { PATH: "/usr/bin:/bin", HOME: "/home/alice", USER: "alice", HOSTNAME: "box", FOO: "a  b" };
 
@@ -460,7 +473,7 @@ const EMPTY_DIR = bashAvailable ? mkdtempSync(join(tmpdir(), "translator-")) : n
 
 /** The fields bash makes of one word, NUL separated so nothing can hide in the spacing. */
 const bashFields = (word, env) => {
-    const result = spawnSync("bash", ["--norc", "--noprofile", "-c", `printf '%s\\0' ${word}`], { encoding: "utf8", env, cwd: EMPTY_DIR });
+    const result = spawnBash(`printf '%s\\0' ${word}`, { env, cwd: EMPTY_DIR });
     if (result.status !== 0) return null;
     const fields = result.stdout.split("\0");
     fields.pop();
